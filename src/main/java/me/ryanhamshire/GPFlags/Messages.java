@@ -107,6 +107,8 @@ public enum Messages {
     EnableNoEnderPearl,
     DisableNoEnderPearl,
     NoEnderPearlInClaim,
+    EnablePublicContainers,
+    DisablePublicContainers,
     EnableNoCreatingFire,
     DisableNoCreatingFire,
     NoEnderPearlToClaim,
