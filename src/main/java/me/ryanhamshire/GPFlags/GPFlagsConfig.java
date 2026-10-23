@@ -113,6 +113,7 @@ public class GPFlagsConfig {
 
             this.flagManager.registerFlagDefinition(new FlagDef_EnterActionbar(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_ExitActionbar(this.flagManager, plugin));
+            this.flagManager.registerFlagDefinition(new FlagDef_PublicContainers(this.flagManager, plugin));
 
             this.flagManager.registerFlagDefinition(new FlagDef_EnterMessage(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_ExitMessage(this.flagManager, plugin));
