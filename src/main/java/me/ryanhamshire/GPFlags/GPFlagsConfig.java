@@ -217,6 +217,8 @@ public class GPFlagsConfig {
             this.flagManager.registerFlagDefinition(new FlagDef_PerchPlace(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_NoThru(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_NoBlockUpdate(this.flagManager, plugin));
+            this.flagManager.registerFlagDefinition(new FlagDef_PublicContainers(this.flagManager, plugin));
+            this.flagManager.registerFlagDefinition(new FlagDef_FakeDeath(this.flagManager, plugin));
 
             try {
                 Class.forName("org.bukkit.event.raid.RaidTriggerEvent");
@@ -242,13 +244,6 @@ public class GPFlagsConfig {
             }
             //if failed, we just won't have those flags available
             catch (NoClassDefFoundError ignore) {}
-
-            // EliteMob flags
-            try {
-                if (Bukkit.getPluginManager().getPlugin("EliteMobs") != null) {
-                    this.flagManager.registerFlagDefinition(new FlagDef_NoEliteMobSpawns(this.flagManager, plugin));
-                }
-            } catch (NoClassDefFoundError ignored) {}
 
             // vault-reliant flags
             try {

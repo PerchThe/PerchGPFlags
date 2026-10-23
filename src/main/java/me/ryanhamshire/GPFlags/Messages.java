@@ -330,5 +330,12 @@ public enum Messages {
     EnableNoBlockUpdate,
     DisableNoBlockUpdate,
 
+    EnablePublicContainers,
+    DisablePublicContainers,
+
+    EnableFakeDeath,
+    DisableFakeDeath,
+    FakeDeathCoordinatesRequired,
+
     Prefix
 }

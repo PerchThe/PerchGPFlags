@@ -439,6 +439,11 @@ public class FlagsDataStore {
         this.addDefault(defaults, Messages.DisableNoThru, "Players can now use /thru and /jump in this claim.", null);
         this.addDefault(defaults, Messages.EnableNoBlockUpdate, "Block updates are now suppressed in this claim.", null);
         this.addDefault(defaults, Messages.DisableNoBlockUpdate, "Block updates are no longer suppressed in this claim.", null);
+        this.addDefault(defaults, Messages.EnablePublicContainers, "Containers are now public in this claim.", null);
+        this.addDefault(defaults, Messages.DisablePublicContainers, "Containers are no longer public in this claim.", null);
+        this.addDefault(defaults, Messages.EnableFakeDeath, "Players will now be teleported to coordinates instead of dying in this claim.", null);
+        this.addDefault(defaults, Messages.DisableFakeDeath, "Players will no longer be teleported to coordinates instead of dying in this claim.", null);
+        this.addDefault(defaults, Messages.FakeDeathCoordinatesRequired, "You need to specify the coordinates for this flag.", null);
 
         //load the config file
         File file = new File(messagesFilePath);
