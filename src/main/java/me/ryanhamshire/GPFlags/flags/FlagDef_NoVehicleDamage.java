@@ -5,7 +5,8 @@ import me.ryanhamshire.GPFlags.FlagManager;
 import me.ryanhamshire.GPFlags.GPFlags;
 import me.ryanhamshire.GPFlags.MessageSpecifier;
 import me.ryanhamshire.GPFlags.Messages;
-import org.bukkit.entity.*;
+import org.bukkit.entity.LightningStrike;
+import org.bukkit.entity.Vehicle;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityDamageEvent;
@@ -17,31 +18,35 @@ public class FlagDef_NoVehicleDamage extends FlagDefinition {
         super(manager, plugin);
     }
 
-@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onVehicleDamage(VehicleDamageEvent event) {
         Vehicle vehicle = event.getVehicle();
 
         EntityDamageEvent last = vehicle.getLastDamageCause();
+        boolean isProtectedCause = false;
 
-        boolean isExplosion = false;
-
-        if (last != null) {
+        if (event.getAttacker() instanceof LightningStrike) {
+            isProtectedCause = true;
+        } else if (last != null) {
             EntityDamageEvent.DamageCause cause = last.getCause();
             if (cause == EntityDamageEvent.DamageCause.ENTITY_EXPLOSION ||
-                    cause == EntityDamageEvent.DamageCause.BLOCK_EXPLOSION) {
-                isExplosion = true;
+                    cause == EntityDamageEvent.DamageCause.BLOCK_EXPLOSION ||
+                    cause == EntityDamageEvent.DamageCause.LIGHTNING ||
+                    cause == EntityDamageEvent.DamageCause.FIRE ||
+                    cause == EntityDamageEvent.DamageCause.FIRE_TICK) {
+                isProtectedCause = true;
             }
-        }
-        // to handle tnt primed using redstone
-        else if (event.getAttacker() == null) {
-            isExplosion = true;
+        } else if (event.getAttacker() == null) {
+            // Handles redstone-primed TNT and environmental fire ticks
+            isProtectedCause = true;
         }
 
-        if (!isExplosion) return;
+        if (!isProtectedCause) return;
 
         Flag flag = this.getFlagInstanceAtLocation(vehicle.getLocation(), null);
         if (flag == null) return;
 
+        vehicle.setFireTicks(0);
         event.setCancelled(true);
     }
 
