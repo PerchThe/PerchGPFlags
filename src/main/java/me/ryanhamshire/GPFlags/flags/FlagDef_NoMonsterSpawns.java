@@ -12,6 +12,7 @@ import me.ryanhamshire.GriefPrevention.GriefPrevention;
 import org.bukkit.entity.Animals;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Snowman;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.CreatureSpawnEvent;
@@ -32,6 +33,7 @@ public class FlagDef_NoMonsterSpawns extends FlagDefinition {
     public void onEntitySpawn(CreatureSpawnEvent event) {
         LivingEntity entity = event.getEntity();
         EntityType type = entity.getType();
+        SpawnReason reason = event.getSpawnReason();
 
         if (type == EntityType.SHULKER
                 && entity.getCustomName() != null
@@ -39,7 +41,11 @@ public class FlagDef_NoMonsterSpawns extends FlagDefinition {
             return;
         }
 
-        SpawnReason reason = event.getSpawnReason();
+        if (entity instanceof Snowman
+                && reason == SpawnReason.CUSTOM
+                && entity.getScoreboardTags().contains("evergreen_frost_turret")) {
+            return;
+        }
 
         if (reason == SpawnReason.BREEDING) return;
         if (reason == SpawnReason.BUCKET) return;
