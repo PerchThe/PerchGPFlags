@@ -12,12 +12,17 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Sound;
+import org.bukkit.World;
 import org.bukkit.command.CommandSender;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 
 import java.util.Arrays;
 import java.util.List;
@@ -80,6 +85,10 @@ public class FlagDef_FakeDeath extends FlagDefinition {
 
         // Paper restores maximum health by default when death is cancelled.
         event.setCancelled(true);
+        event.getDrops().clear();
+
+        // Drop all player items at the original death location.
+        dropPlayerItems(player, location);
 
         // Play the witch laugh at the original death location.
         location.getWorld().playSound(
@@ -109,6 +118,37 @@ public class FlagDef_FakeDeath extends FlagDefinition {
                 );
             }
         });
+    }
+
+    private static void dropPlayerItems(Player player, Location location) {
+        World world = location.getWorld();
+        if (world == null) {
+            return;
+        }
+
+        PlayerInventory inventory = player.getInventory();
+        for (ItemStack item : inventory.getContents()) {
+            dropItem(world, location, item);
+        }
+
+        dropItem(world, location, player.getItemOnCursor());
+
+        inventory.clear();
+        inventory.setArmorContents(null);
+        inventory.setItemInOffHand(null);
+        player.setItemOnCursor(null);
+        player.updateInventory();
+    }
+
+    private static void dropItem(World world, Location location, ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return;
+        }
+        if (item.containsEnchantment(Enchantment.VANISHING_CURSE)) {
+            return;
+        }
+        Item dropped = world.dropItemNaturally(location, item.clone());
+        dropped.setPickupDelay(40);
     }
 
     private static String[] parseParameters(String parameters) {
