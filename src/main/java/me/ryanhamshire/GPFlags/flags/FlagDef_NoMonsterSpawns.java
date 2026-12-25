@@ -12,7 +12,6 @@ import me.ryanhamshire.GriefPrevention.GriefPrevention;
 import org.bukkit.entity.Animals;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Snowman;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.CreatureSpawnEvent;
@@ -41,9 +40,10 @@ public class FlagDef_NoMonsterSpawns extends FlagDefinition {
             return;
         }
 
-        if (entity instanceof Snowman
-                && reason == SpawnReason.CUSTOM
-                && entity.getScoreboardTags().contains("evergreen_frost_turret")) {
+        // Bypass for all Special Snowball mobs (Frost Turret, Cluckpocalypse, Goat Rodeo, Snow-UFO Cow)
+        if (reason == SpawnReason.CUSTOM
+                && (entity.getScoreboardTags().contains("evergreen_frost_turret")
+                || entity.getScoreboardTags().contains("evergreen_special_snowball_mob"))) {
             return;
         }
 
@@ -67,7 +67,6 @@ public class FlagDef_NoMonsterSpawns extends FlagDefinition {
 
         if (!isBat && !(isMonster || isAnimal || isWanderingTrader)) return;
         if (reason == SpawnReason.SLIME_SPLIT) return;
-
 
         if (cachedClaim != null && cachedClaim.contains(event.getLocation(), false, false)) {
         } else {
