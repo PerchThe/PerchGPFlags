@@ -51,6 +51,9 @@ public class FlagDef_NoMonsterSpawns extends FlagDefinition {
         if (reason == SpawnReason.BUCKET) return;
         if (reason == SpawnReason.EGG) return;
         if (reason == SpawnReason.SHOULDER_ENTITY) return;
+        // Allow EssentialsX /beezooka (spawned via plugin with SpawnReason.CUSTOM)
+        if (type == EntityType.BEE && reason == SpawnReason.CUSTOM) return;
+
 
         try {
             if (reason == SpawnReason.valueOf("BEEHIVE")) return;
