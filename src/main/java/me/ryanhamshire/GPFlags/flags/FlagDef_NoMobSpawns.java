@@ -43,15 +43,15 @@ public class FlagDef_NoMobSpawns extends FlagDefinition {
         if (reason == SpawnReason.EGG) return;
         if (reason == SpawnReason.SLIME_SPLIT) return;
 
+        // Allow EssentialsX /beezooka (spawned via plugin with SpawnReason.CUSTOM)
+        if (type == EntityType.BEE && reason == SpawnReason.CUSTOM) return;
+
         try {
             if (reason == SpawnReason.valueOf("BEEHIVE")) return;
         } catch (IllegalArgumentException ignored) {
         }
 
-        if (cachedClaim != null && cachedClaim.contains(event.getLocation(), false, false)) {
-
-        } else {
-
+        if (cachedClaim == null || !cachedClaim.contains(event.getLocation(), false, false)) {
             cachedClaim = GriefPrevention.instance.dataStore.getClaimAt(event.getLocation(), false, false, cachedClaim);
         }
 
@@ -66,6 +66,7 @@ public class FlagDef_NoMobSpawns extends FlagDefinition {
             }
         }
     }
+
 
     @Override
     public String getName() {
