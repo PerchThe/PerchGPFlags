@@ -268,7 +268,7 @@ public class FlagDef_FakeDeath extends FlagDefinition {
         if (world == null) {
             return;
         }
-
+// hi
         PlayerInventory inventory = player.getInventory();
         for (ItemStack item : inventory.getContents()) {
             dropItem(world, location, item);
