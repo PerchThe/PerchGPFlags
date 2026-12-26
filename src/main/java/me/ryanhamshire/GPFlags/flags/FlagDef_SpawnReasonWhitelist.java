@@ -18,6 +18,11 @@ public class FlagDef_SpawnReasonWhitelist extends FlagDefinition {
 
     @EventHandler
     public void onCreatureSpawn(CreatureSpawnEvent event) {
+        if (event.getSpawnReason() == CreatureSpawnEvent.SpawnReason.CUSTOM
+                && (event.getEntity().getScoreboardTags().contains("evergreen_frost_turret")
+                || event.getEntity().getScoreboardTags().contains("evergreen_special_snowball_mob"))) {
+            return;
+        }
         Flag flag = this.getFlagInstanceAtLocation(event.getLocation(), null);
         if (flag == null) return;
         for (String string : flag.getParametersArray()) {

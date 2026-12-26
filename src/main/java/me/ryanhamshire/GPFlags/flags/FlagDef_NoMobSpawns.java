@@ -38,6 +38,13 @@ public class FlagDef_NoMobSpawns extends FlagDefinition {
 
         SpawnReason reason = event.getSpawnReason();
 
+        // Bypass for all Special Snowball mobs (Frost Turret, Cluckpocalypse, Goat Rodeo, Snow-UFO Cow, Loot Piñata)
+        if (reason == SpawnReason.CUSTOM
+                && (entity.getScoreboardTags().contains("evergreen_frost_turret")
+                || entity.getScoreboardTags().contains("evergreen_special_snowball_mob"))) {
+            return;
+        }
+
         if (reason == SpawnReason.BREEDING) return;
         if (reason == SpawnReason.BUCKET) return;
         if (reason == SpawnReason.EGG) return;

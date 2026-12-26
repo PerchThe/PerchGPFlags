@@ -40,7 +40,7 @@ public class FlagDef_NoMonsterSpawns extends FlagDefinition {
             return;
         }
 
-        // Bypass for all Special Snowball mobs (Frost Turret, Cluckpocalypse, Goat Rodeo, Snow-UFO Cow)
+        // Bypass for all Special Snowball mobs (Frost Turret, Cluckpocalypse, Goat Rodeo, Snow-UFO Cow, Loot Piñata)
         if (reason == SpawnReason.CUSTOM
                 && (entity.getScoreboardTags().contains("evergreen_frost_turret")
                 || entity.getScoreboardTags().contains("evergreen_special_snowball_mob"))) {

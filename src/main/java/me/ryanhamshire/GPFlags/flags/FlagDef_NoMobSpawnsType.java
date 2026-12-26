@@ -39,6 +39,11 @@ public class FlagDef_NoMobSpawnsType extends FlagDefinition {
 
         if (isNotAllowed(type, flag)) {
             CreatureSpawnEvent.SpawnReason reason = event.getSpawnReason();
+            if (reason == CreatureSpawnEvent.SpawnReason.CUSTOM
+                    && (event.getEntity().getScoreboardTags().contains("evergreen_frost_turret")
+                    || event.getEntity().getScoreboardTags().contains("evergreen_special_snowball_mob"))) {
+                return;
+            }
             if (reason == CreatureSpawnEvent.SpawnReason.SLIME_SPLIT) return;
             if (reason == CreatureSpawnEvent.SpawnReason.SPAWNER || reason == CreatureSpawnEvent.SpawnReason.SPAWNER_EGG) {
                 event.getEntity().setMetadata(this.ALLOW_TARGET_TAG, new FixedMetadataValue(GPFlags.getInstance(), Boolean.TRUE));
@@ -59,6 +64,8 @@ public class FlagDef_NoMobSpawnsType extends FlagDefinition {
         if (flag == null) return;
         if (isNotAllowed(damager.getType(), flag)) {
             if (damager.hasMetadata(this.ALLOW_TARGET_TAG)) return;
+            if (damager.getScoreboardTags().contains("evergreen_frost_turret")
+                    || damager.getScoreboardTags().contains("evergreen_special_snowball_mob")) return;
             event.setCancelled(true);
             damager.remove();
         }
@@ -77,6 +84,8 @@ public class FlagDef_NoMobSpawnsType extends FlagDefinition {
         if (flag == null) return;
         if (isNotAllowed(damager.getType(), flag)) {
             if (damager.hasMetadata(this.ALLOW_TARGET_TAG)) return;
+            if (damager.getScoreboardTags().contains("evergreen_frost_turret")
+                    || damager.getScoreboardTags().contains("evergreen_special_snowball_mob")) return;
             event.setCancelled(true);
             damager.remove();
         }
