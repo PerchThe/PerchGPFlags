@@ -16,9 +16,13 @@ import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.AreaEffectCloud;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.entity.TNTPrimed;
+import org.bukkit.entity.Tameable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -102,24 +106,51 @@ public class FlagDef_FakeDeath extends FlagDefinition {
     private static Player resolveKiller(Player victim, EntityDamageEvent event) {
         if (event instanceof EntityDamageByEntityEvent) {
             EntityDamageByEntityEvent edbe = (EntityDamageByEntityEvent) event;
-            if (edbe.getDamager() instanceof Player) {
-                Player p = (Player) edbe.getDamager();
-                if (!p.equals(victim)) {
-                    return p;
-                }
-            }
-            if (edbe.getDamager() instanceof Projectile) {
-                Projectile proj = (Projectile) edbe.getDamager();
-                if (proj.getShooter() instanceof Player) {
-                    Player p = (Player) proj.getShooter();
-                    if (!p.equals(victim)) {
-                        return p;
-                    }
-                }
+            Entity damager = edbe.getDamager();
+            Player resolved = extractPlayerKiller(damager, victim);
+            if (resolved != null) {
+                return resolved;
             }
         }
         Player killer = victim.getKiller();
         return (killer != null && !killer.equals(victim)) ? killer : null;
+    }
+
+    private static Player extractPlayerKiller(Entity damager, Player victim) {
+        if (damager == null) return null;
+        if (damager instanceof Player) {
+            Player p = (Player) damager;
+            return !p.equals(victim) ? p : null;
+        }
+        if (damager instanceof Projectile) {
+            Projectile proj = (Projectile) damager;
+            if (proj.getShooter() instanceof Player) {
+                Player p = (Player) proj.getShooter();
+                return !p.equals(victim) ? p : null;
+            }
+        }
+        if (damager instanceof TNTPrimed) {
+            Entity source = ((TNTPrimed) damager).getSource();
+            if (source instanceof Player) {
+                Player p = (Player) source;
+                return !p.equals(victim) ? p : null;
+            }
+        }
+        if (damager instanceof AreaEffectCloud) {
+            AreaEffectCloud cloud = (AreaEffectCloud) damager;
+            if (cloud.getSource() instanceof Player) {
+                Player p = (Player) cloud.getSource();
+                return !p.equals(victim) ? p : null;
+            }
+        }
+        if (damager instanceof Tameable) {
+            Tameable tameable = (Tameable) damager;
+            if (tameable.getOwner() instanceof Player) {
+                Player p = (Player) tameable.getOwner();
+                return !p.equals(victim) ? p : null;
+            }
+        }
+        return null;
     }
 
     @SuppressWarnings("deprecation")
@@ -161,8 +192,13 @@ public class FlagDef_FakeDeath extends FlagDefinition {
         String titleText = LEGACY_OUTPUT.serialize(titleMessage);
         String subtitleText = LEGACY_OUTPUT.serialize(subtitleMessage);
 
-        // Always broadcast one of the Hunger Games elimination messages.
-        Bukkit.broadcastMessage(pickDeathMessage(player, killer));
+        // Always announce one of the Hunger Games elimination messages to all online players + console.
+        // Avoids Bukkit.broadcastMessage(), which silently skips players lacking bukkit.broadcast.user.
+        String eliminationMessage = pickDeathMessage(player, killer);
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            online.sendMessage(eliminationMessage);
+        }
+        Bukkit.getConsoleSender().sendMessage(eliminationMessage);
 
         // Drop all player items at the original death location.
         dropPlayerItems(player, location);
