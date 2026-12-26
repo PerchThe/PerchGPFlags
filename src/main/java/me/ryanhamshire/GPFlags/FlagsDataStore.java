@@ -142,7 +142,7 @@ public class FlagsDataStore {
         this.addDefault(defaults, Messages.EnableNoPlayerDamageByMonster, "Players will not take any damage by monsters in this land claim.", null);
         this.addDefault(defaults, Messages.DisableNoPlayerDamageByMonster, "Stopped preventing player damage by monsters in this land claim.", null);
 
-        this.addDefault(defaults, Messages.EnabledNoEnter, "Players now require /AccessTrust or higher permission to enter this area.", null);
+        this.addDefault(defaults, Messages.EnabledNoEnter, "Players now require /Trust or higher permission to enter this area.", null);
         this.addDefault(defaults, Messages.DisabledNoEnter, "Stopped requiring permission to enter this area.", null);
         this.addDefault(defaults, Messages.NoEnterMessage, "You have been blocked from entering this claim", null);
 

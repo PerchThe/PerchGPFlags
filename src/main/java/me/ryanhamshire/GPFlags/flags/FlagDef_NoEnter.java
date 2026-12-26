@@ -46,7 +46,7 @@ public class FlagDef_NoEnter extends PlayerMovementFlagDefinition {
         World world = claim.getLesserBoundaryCorner().getWorld();
         for (Player p : world.getPlayers()) {
             if (claim.contains(Util.getInBoundsLocation(p), false, false)) {
-                if (!Util.canAccess(claim, p) && !p.hasPermission("gpflags.bypass.noenter")) {
+                if (!Util.canBuild(claim, p) && !p.hasPermission("gpflags.bypass.noenter")) {
                     GriefPrevention.instance.ejectPlayer(p);
                     sendRateLimitedMessage(p); // Added so they know why they were ejected
                 }
@@ -73,7 +73,7 @@ public class FlagDef_NoEnter extends PlayerMovementFlagDefinition {
 
     private boolean isAllowed(Flag flag, Claim claim, Player player) {
         if (flag == null) return true;
-        if (Util.canAccess(claim, player)) return true;
+        if (claim == null || Util.canBuild(claim, player)) return true;
         if (player.hasPermission("gpflags.bypass.noenter")) return true;
         return false;
     }
