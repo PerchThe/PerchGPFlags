@@ -14,9 +14,13 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.concurrent.ConcurrentHashMap;
+
 public class FlagDef_EnterMessage extends PlayerMovementFlagDefinition {
 
+    private static final long COOLDOWN_MILLIS = 20_000L;
     private final String prefix;
+    private final ConcurrentHashMap<String, Long> cooldowns = new ConcurrentHashMap<>();
 
     public FlagDef_EnterMessage(FlagManager manager, GPFlags plugin) {
         super(manager, plugin);
@@ -27,6 +31,15 @@ public class FlagDef_EnterMessage extends PlayerMovementFlagDefinition {
     public void onChangeClaim(Player player, Location lastLocation, Location to, Claim claimFrom, Claim claimTo, @Nullable Flag flagFrom, @Nullable Flag flagTo) {
         if (flagTo == null) return;
         if (flagFrom != null && flagFrom.parameters.equals(flagTo.parameters)) return;
+
+        long now = System.currentTimeMillis();
+        String key = player.getUniqueId() + ":" + (claimTo != null && claimTo.getID() != null ? claimTo.getID() : "world");
+        Long last = cooldowns.get(key);
+        if (last != null && now - last < COOLDOWN_MILLIS) return;
+        if (cooldowns.size() > 2000) {
+            cooldowns.entrySet().removeIf(e -> now - e.getValue() >= COOLDOWN_MILLIS);
+        }
+        cooldowns.put(key, now);
 
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             sendMessage(flagTo, player, claimTo);

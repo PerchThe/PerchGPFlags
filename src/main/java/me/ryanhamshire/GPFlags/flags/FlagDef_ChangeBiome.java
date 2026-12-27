@@ -94,12 +94,18 @@ public class FlagDef_ChangeBiome extends FlagDefinition {
      * @return
      */
     public boolean changeBiome(CommandSender sender, Claim claim, String biome) {
-        Biome b;
+        Biome b = null;
         try {
-            b = Biome.valueOf(biome);
-        } catch (Throwable e) {
-            sender.sendMessage("<red>Invalid biome");
-            return false;
+            NamespacedKey key = NamespacedKey.minecraft(biome.toLowerCase(java.util.Locale.ROOT));
+            b = Registry.BIOME.get(key);
+        } catch (Throwable ignored) {}
+        if (b == null) {
+            try {
+                b = Biome.valueOf(biome.toUpperCase(java.util.Locale.ROOT));
+            } catch (Throwable e) {
+                sender.sendMessage("<red>Invalid biome");
+                return false;
+            }
         }
         World world = claim.getLesserBoundaryCorner().getWorld();
         if (world == null) {

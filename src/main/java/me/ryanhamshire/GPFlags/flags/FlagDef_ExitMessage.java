@@ -14,9 +14,13 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.concurrent.ConcurrentHashMap;
+
 public class FlagDef_ExitMessage extends PlayerMovementFlagDefinition {
 
+    private static final long COOLDOWN_MILLIS = 20_000L;
     private final String prefix;
+    private final ConcurrentHashMap<String, Long> cooldowns = new ConcurrentHashMap<>();
 
     public FlagDef_ExitMessage(FlagManager manager, GPFlags plugin) {
         super(manager, plugin);
@@ -28,6 +32,16 @@ public class FlagDef_ExitMessage extends PlayerMovementFlagDefinition {
         if (flagFrom == null) return;
         // moving to different claim with the same message
         if (flagTo != null && flagTo.parameters.equals(flagFrom.parameters)) return;
+
+        long now = System.currentTimeMillis();
+        String key = player.getUniqueId() + ":" + (claimFrom != null && claimFrom.getID() != null ? claimFrom.getID() : "world");
+        Long last = cooldowns.get(key);
+        if (last != null && now - last < COOLDOWN_MILLIS) return;
+        if (cooldowns.size() > 2000) {
+            cooldowns.entrySet().removeIf(e -> now - e.getValue() >= COOLDOWN_MILLIS);
+        }
+        cooldowns.put(key, now);
+
         sendMessage(flagFrom, player, claimFrom);
     }
 
