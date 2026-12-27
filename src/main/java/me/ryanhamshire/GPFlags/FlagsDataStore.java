@@ -326,6 +326,8 @@ public class FlagsDataStore {
         
         this.addDefault(defaults, Messages.EnableReadLecterns, "Players can now read (not manipulate) lecterns on your claim.", null);
         this.addDefault(defaults, Messages.DisableReadLecterns, "Players can no longer read lecterns on your claim", null);
+        this.addDefault(defaults, Messages.EnableAllowCopyDisplayEntities, "Anyone can now copy (not edit or paste) display entities in this claim.", null);
+        this.addDefault(defaults, Messages.DisableAllowCopyDisplayEntities, "Players can no longer copy display entities in this claim without trust.", null);
         this.addDefault(defaults, Messages.LecternOpened, "Lectern opened in view-only state", "A nonempty string must be provided or the flag wont work.");
 
         this.addDefault(defaults, Messages.EnableNoBlockGravity, "Disabling block gravity in this area.", null);
