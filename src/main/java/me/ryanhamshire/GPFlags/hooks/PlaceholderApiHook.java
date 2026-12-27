@@ -81,6 +81,12 @@ public class PlaceholderApiHook extends PlaceholderExpansion {
             return niceLoc(getClaimCenter(claims.get(index)));
         }
 
+        if (identifier.equals("caneditclaim")) {
+            PlayerData playerData = GriefPrevention.instance.dataStore.getPlayerData(player.getUniqueId());
+            Claim claim = GriefPrevention.instance.dataStore.getClaimAt(player.getLocation(), false, playerData.lastClaim);
+            return (claim != null && Util.canBuild(claim, player)) ? "Yes" : "No";
+        }
+
         if (identifier.startsWith("cansetclaimflag_")) {
             String flagName = identifier.substring(identifier.indexOf('_') + 1);
 
