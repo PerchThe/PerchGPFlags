@@ -168,7 +168,7 @@ public class FlagDef_AllowFlyForEveryone extends FlagDefinition {
                             p.setFlying(true);
                         }
                     } else {
-                        FlightManager.manageFlightLater(p, 1, flightLocation);
+                        FlightManager.managePlayerFlight(p, null, flightLocation);
                     }
                 }
             }, 1L);
@@ -190,8 +190,10 @@ public class FlagDef_AllowFlyForEveryone extends FlagDefinition {
         UUID uuid = p.getUniqueId();
 
         lp.getUserManager().loadUser(uuid).thenAcceptAsync(u -> {
-            Arrays.stream(PERMS).forEach(perm -> u.data().add(Node.builder(perm).value(true).build()));
-            lp.getUserManager().saveUser(u);
+            // Guard against async race: do not grant if player already left the fly area
+            if (!Boolean.TRUE.equals(inAreaState.get(uuid))) return;
+
+            Arrays.stream(PERMS).forEach(perm -> u.transientData().add(Node.builder(perm).value(true).build()));
 
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (p.isOnline()) p.recalculatePermissions();
@@ -203,13 +205,20 @@ public class FlagDef_AllowFlyForEveryone extends FlagDefinition {
         UUID uuid = p.getUniqueId();
 
         lp.getUserManager().loadUser(uuid).thenAcceptAsync(u -> {
-            u.data().clear(n -> {
+            java.util.function.Predicate<Node> isFlyPerm = n -> {
                 String k = n.getKey().toLowerCase(Locale.ROOT);
                 for (String perm : PERMS) if (k.equals(perm)) return true;
                 return false;
-            });
+            };
 
-            lp.getUserManager().saveUser(u);
+            u.transientData().clear(isFlyPerm);
+
+            // Also clean up any legacy persistent nodes left behind by earlier versions
+            boolean hadPersistent = u.getNodes().stream().anyMatch(isFlyPerm);
+            if (hadPersistent) {
+                u.data().clear(isFlyPerm);
+                lp.getUserManager().saveUser(u);
+            }
 
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (p.isOnline()) p.recalculatePermissions();
