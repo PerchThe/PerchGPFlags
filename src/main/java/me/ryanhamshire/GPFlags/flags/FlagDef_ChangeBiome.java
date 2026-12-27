@@ -207,6 +207,7 @@ public class FlagDef_ChangeBiome extends FlagDefinition {
         Claim parent = claim.parent;
         if (parent != null) {
             Flag flag = getEffectiveFlag(parent, parent.getLesserBoundaryCorner().getWorld());
+            if (flag == null || flag.parameters == null) return;
             changeBiome(Bukkit.getConsoleSender(), claim, flag.parameters);
             return;
         }
