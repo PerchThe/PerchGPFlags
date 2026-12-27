@@ -136,6 +136,7 @@ public class FlagDef_AllowFlyForEveryone extends FlagDefinition {
         boolean shouldHave = inFlyArea(loc);
 
         Boolean oldInArea = inAreaState.put(uuid, shouldHave);
+        boolean wasInArea = Boolean.TRUE.equals(oldInArea);
         boolean areaChanged = oldInArea == null || oldInArea != shouldHave;
 
         if (areaChanged && shouldHave) {
@@ -147,7 +148,7 @@ public class FlagDef_AllowFlyForEveryone extends FlagDefinition {
             applyPermStateIfNeeded(p, shouldHave, forceApply);
         }
 
-        if (adjustFlight && (forceApply || areaChanged)) {
+        if (adjustFlight && (shouldHave ? (forceApply || areaChanged) : wasInArea)) {
             Location flightLocation = loc.clone();
 
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
