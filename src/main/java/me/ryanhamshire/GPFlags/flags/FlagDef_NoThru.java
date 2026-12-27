@@ -19,17 +19,18 @@ import java.util.List;
 
 public class FlagDef_NoThru extends FlagDefinition {
 
-    private static final List<String> BLOCKED_COMMANDS = Arrays.asList(
-            "/j",
-            "/jump",
+    private static final List<String> BLOCKED_BASE_COMMANDS = Arrays.asList(
+            "j",
+            "ej",
+            "jump",
+            "ejump",
+            "jumpto",
+            "ejumpto",
+            "thru",
             "/thru",
-            "/essentials:jump",
-            "/essentials:j",
-            "/worldedit:thru",
-            "/ejump",
-            "/ejumpto",
-            "/essentials:ejump",
-            "/essentials:ejumpto"
+            "ethru",
+            "top",
+            "etop"
     );
 
     public FlagDef_NoThru(FlagManager manager, GPFlags plugin) {
@@ -64,13 +65,22 @@ public class FlagDef_NoThru extends FlagDefinition {
         if (message == null || message.isEmpty()) return false;
 
         String command = message.toLowerCase().trim();
-
         int spaceIndex = command.indexOf(' ');
         if (spaceIndex != -1) {
             command = command.substring(0, spaceIndex);
         }
 
-        return BLOCKED_COMMANDS.contains(command);
+        if (command.startsWith("/")) {
+            command = command.substring(1);
+        }
+
+        // Strip any namespace prefix (e.g. essentials:ej, worldedit:/thru)
+        int colonIndex = command.indexOf(':');
+        if (colonIndex != -1 && colonIndex + 1 < command.length()) {
+            command = command.substring(colonIndex + 1);
+        }
+
+        return BLOCKED_BASE_COMMANDS.contains(command);
     }
 
     @Override

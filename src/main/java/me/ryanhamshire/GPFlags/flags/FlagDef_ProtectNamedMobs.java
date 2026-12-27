@@ -33,7 +33,6 @@ public class FlagDef_ProtectNamedMobs extends FlagDefinition {
 
         EntityDamageEvent.DamageCause cause = event.getCause();
         if (cause != EntityDamageEvent.DamageCause.SUFFOCATION
-                && cause != EntityDamageEvent.DamageCause.CRAMMING
                 && cause != EntityDamageEvent.DamageCause.DROWNING
                 && cause != EntityDamageEvent.DamageCause.FALL) {
             return;

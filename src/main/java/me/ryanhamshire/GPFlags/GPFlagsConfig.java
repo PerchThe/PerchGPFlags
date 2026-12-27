@@ -168,6 +168,7 @@ public class GPFlagsConfig {
             this.flagManager.registerFlagDefinition(new FlagDef_OwnerMemberFly(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_AllowFlyForEveryone(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_AllowCopyDisplayEntities(this.flagManager, plugin));
+            this.flagManager.registerFlagDefinition(new FlagDef_AllowTpa(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_NoEnterPlayer(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_PlayerWeather(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_PlayerTime(this.flagManager, plugin));

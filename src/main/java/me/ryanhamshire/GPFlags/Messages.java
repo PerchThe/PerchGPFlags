@@ -213,6 +213,8 @@ public enum Messages {
     DisableReadLecterns,
     EnableAllowCopyDisplayEntities,
     DisableAllowCopyDisplayEntities,
+    EnableAllowTpa,
+    DisableAllowTpa,
     LecternOpened,
     EnableNoBlockGravity,
     DisableNoBlockGravity,

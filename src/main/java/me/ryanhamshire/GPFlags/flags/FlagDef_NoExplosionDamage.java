@@ -17,7 +17,7 @@ public class FlagDef_NoExplosionDamage extends FlagDefinition {
         super(manager, plugin);
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onEntityExplosionDamage(EntityDamageEvent e) {
         EntityDamageEvent.DamageCause cause = e.getCause();
         if (cause != EntityDamageEvent.DamageCause.ENTITY_EXPLOSION
