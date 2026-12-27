@@ -120,6 +120,7 @@ public class PlayerListener implements Listener {
     @EventHandler
     private void onClaimDelete(ClaimDeletedEvent event) {
         Claim claim = event.getClaim();
+        GPFlags.getInstance().getFlagManager().removeAllFlags(claim);
         for (Player player : Util.getPlayersIn(claim)) {
             Location location = player.getLocation();
             PlayerPostClaimBorderEvent borderEvent = new PlayerPostClaimBorderEvent(player, claim, claim.parent, location, location);

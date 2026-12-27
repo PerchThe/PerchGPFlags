@@ -135,7 +135,7 @@ public class NoMobSpawnsGate implements Listener {
         int count = 0;
 
         for (Claim c : pd.getClaims()) {
-            if (c == null) continue;
+            if (c == null || !c.inDataStore) continue;
 
             boolean parentActive = isFlagActiveInClaim(c);
 
@@ -145,7 +145,7 @@ public class NoMobSpawnsGate implements Listener {
 
             if (!parentActive && c.children != null) {
                 for (Claim child : c.children) {
-                    if (child != null && !child.equals(except) && isFlagActiveInClaim(child)) {
+                    if (child != null && child.inDataStore && !child.equals(except) && isFlagActiveInClaim(child)) {
                         count++;
                     }
                 }

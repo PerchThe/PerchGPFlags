@@ -242,6 +242,25 @@ public class FlagManager {
         }
     }
 
+    public void removeAllFlags(Claim claim) {
+        if (claim == null || claim.getID() == null) return;
+        boolean changed = this.flags.remove(claim.getID().toString()) != null;
+        if (claim.children != null) {
+            for (Claim child : claim.children) {
+                if (child != null && child.getID() != null) {
+                    if (this.flags.remove(child.getID().toString()) != null) {
+                        changed = true;
+                    }
+                }
+            }
+        }
+        if (changed) {
+            try {
+                save();
+            } catch (Throwable ignored) {}
+        }
+    }
+
     public SetFlagResult unSetFlag(Claim claim, FlagDefinition def) {
         return unSetFlag(claim.getID().toString(), def);
     }
