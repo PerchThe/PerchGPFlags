@@ -55,8 +55,7 @@ public class FlagDef_EnterMessage extends PlayerMovementFlagDefinition {
             }
         }
         message = message.replace("%name%", player.getName());
-        String converted = MessagingUtil.reserialize(TextMode.Info + prefix + message);
-        MessagingUtil.sendMessage(player, converted);
+        MessagingUtil.sendRichMessage(player, TextMode.Info + prefix + message);
     }
 
     @Override

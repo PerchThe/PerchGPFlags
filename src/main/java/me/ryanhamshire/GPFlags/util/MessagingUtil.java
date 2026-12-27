@@ -86,9 +86,54 @@ public class MessagingUtil {
         return string;
     }
 
+    private static final LegacyComponentSerializer AMPERSAND_HEX =
+            LegacyComponentSerializer.builder().character('&').hexColors().build();
+
     public static String reserialize(String ampersandMessage) {
         ampersandMessage = convertOriginalHexColors(ampersandMessage);
-        Component component = LegacyComponentSerializer.legacyAmpersand().deserialize(ampersandMessage);
+        Component component = AMPERSAND_HEX.deserialize(ampersandMessage);
         return MiniMessage.miniMessage().serialize(component);
+    }
+
+    /**
+     * Sends a message supporting hex codes (&#RRGGBB / <#RRGGBB>), legacy & colors,
+     * EvergreenChat emojis (:cookie:, :shrug:, etc.), and MC 26.x sprites (:diamond:, :username:).
+     */
+    public static void sendRichMessage(@Nullable Player player, @NotNull String rawMessage) {
+        if (player == null || rawMessage.isEmpty()) return;
+        String processed = rawMessage;
+        try {
+            processed = PlaceholderApiHook.addPlaceholders(player, processed);
+        } catch (Throwable ignored) {}
+        processed = processed.replace(COLOR_CHAR, '&');
+
+        // Try EvergreenChat's Emojis + FormatUtil + SpriteUtil via Paper's native Component API
+        try {
+            Class<?> chatClass = Class.forName("ever.green.Chat");
+            Object chatInst = chatClass.getMethod("getInstance").invoke(null);
+            if (chatInst != null) {
+                Object emojiMgr = chatClass.getMethod("getEmojiManager").invoke(chatInst);
+                if (emojiMgr != null) {
+                    Object withEmojis = emojiMgr.getClass().getMethod("plain", String.class).invoke(emojiMgr, processed);
+                    if (withEmojis instanceof String) {
+                        processed = (String) withEmojis;
+                    }
+                }
+            }
+            Class<?> formatUtil = Class.forName("ever.green.util.FormatUtil");
+            Object paperComp = formatUtil.getMethod("format", String.class).invoke(null, processed);
+
+            Class<?> spriteUtil = Class.forName("ever.green.util.SpriteUtil");
+            Class<?> paperCompClass = Class.forName("net.kyori.adventure.text.Component");
+            paperComp = spriteUtil.getMethod("applySprites", paperCompClass, int.class).invoke(null, paperComp, 6);
+
+            player.getClass().getMethod("sendMessage", paperCompClass).invoke(player, paperComp);
+            return;
+        } catch (Throwable ignored) {
+            // Fall back to GPFlags's bundled Adventure + hex serializer
+        }
+
+        String converted = reserialize(processed);
+        sendMessage(player, converted);
     }
 }
