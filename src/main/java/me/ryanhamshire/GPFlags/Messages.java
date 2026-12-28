@@ -139,6 +139,8 @@ public enum Messages {
     DisableNoGrowth,
     EnabledNoElevator,
     DisabledNoElevator,
+    EnabledNoBlackConcreteElevator,
+    DisabledNoBlackConcreteElevator,
     EnableNoBlockFade,
     DisableNoBlockFade,
     EnableNoCoralDeath,

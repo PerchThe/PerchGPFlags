@@ -176,6 +176,7 @@ public class GPFlagsConfig {
             this.flagManager.registerFlagDefinition(new FlagDef_NoVineGrowth(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_NoSnowForm(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_NoElevator(this.flagManager, plugin));
+            this.flagManager.registerFlagDefinition(new FlagDef_NoBlackConcreteElevator(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_NoIceForm(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_NoFireSpread(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_NoFireDamage(this.flagManager, plugin));

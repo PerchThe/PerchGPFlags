@@ -136,6 +136,9 @@ public class FlagsDataStore {
         this.addDefault(defaults, Messages.EnabledNoElevator, "Elevators are disabled in this claim.", null);
         this.addDefault(defaults, Messages.DisabledNoElevator, "Elevators are enabled in this claim.", null);
 
+        this.addDefault(defaults, Messages.EnabledNoBlackConcreteElevator, "Black concrete elevators are disabled in this claim.", null);
+        this.addDefault(defaults, Messages.DisabledNoBlackConcreteElevator, "Black concrete elevators are enabled in this claim.", null);
+
         this.addDefault(defaults, Messages.EnableNoCreatingFire, "Fire can now not be created in this claim.", null);
         this.addDefault(defaults, Messages.DisableNoCreatingFire, "Fire can now be created in this claim.", null);
 
