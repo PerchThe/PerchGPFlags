@@ -95,25 +95,41 @@ public class FlagDef_ChangeBiome extends FlagDefinition {
      */
     public boolean changeBiome(CommandSender sender, Claim claim, String biome) {
         Biome b = null;
-        try {
-            NamespacedKey key = NamespacedKey.minecraft(biome.toLowerCase(java.util.Locale.ROOT));
-            b = Registry.BIOME.get(key);
-        } catch (Throwable ignored) {}
-        if (b == null) {
+        NamespacedKey parsedKey = null;
+        if (biome != null && !biome.isEmpty()) {
+            String lower = biome.trim().toLowerCase(java.util.Locale.ROOT);
             try {
-                b = Biome.valueOf(biome.toUpperCase(java.util.Locale.ROOT));
-            } catch (Throwable e) {
-                sender.sendMessage("<red>Invalid biome");
-                return false;
+                parsedKey = NamespacedKey.fromString(lower);
+                if (parsedKey != null) {
+                    b = Registry.BIOME.get(parsedKey);
+                }
+            } catch (Throwable ignored) {}
+            if (b == null && !lower.contains(":")) {
+                try {
+                    parsedKey = NamespacedKey.minecraft(lower);
+                    b = Registry.BIOME.get(parsedKey);
+                } catch (Throwable ignored) {}
             }
+            if (b == null) {
+                try {
+                    String enumName = lower.contains(":") ? lower.substring(lower.indexOf(':') + 1) : lower;
+                    b = Biome.valueOf(enumName.toUpperCase(java.util.Locale.ROOT));
+                } catch (Throwable ignored) {}
+            }
+        }
+        if (b == null) {
+            MessagingUtil.sendMessage(sender, "<red>Invalid biome");
+            return false;
         }
         World world = claim.getLesserBoundaryCorner().getWorld();
         if (world == null) {
-            sender.sendMessage("<red>World does not exist");
+            MessagingUtil.sendMessage(sender, "<red>World does not exist");
             return false;
         }
-        if (!sender.hasPermission("gpflags.flag.changebiome." + biome)) {
-            MessagingUtil.sendMessage(sender,"<red>You do not have permissions for the biome <aqua>" + biome + " <red>." );
+        String shortBiome = parsedKey != null ? parsedKey.getKey() : biome;
+        if (!sender.hasPermission("gpflags.flag.changebiome." + biome)
+                && !sender.hasPermission("gpflags.flag.changebiome." + shortBiome)) {
+            MessagingUtil.sendMessage(sender, "<red>You do not have permissions for the biome <aqua>" + biome + "<red>.");
             return false;
         }
         changeBiome(claim, b);

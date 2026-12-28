@@ -5,6 +5,11 @@ import me.ryanhamshire.GPFlags.FlagManager;
 import me.ryanhamshire.GPFlags.GPFlags;
 import me.ryanhamshire.GPFlags.MessageSpecifier;
 import me.ryanhamshire.GPFlags.Messages;
+import org.bukkit.entity.Creeper;
+import org.bukkit.entity.EnderCrystal;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Explosive;
+import org.bukkit.entity.Fireball;
 import org.bukkit.entity.LightningStrike;
 import org.bukkit.entity.Vehicle;
 import org.bukkit.event.EventHandler;
@@ -21,25 +26,36 @@ public class FlagDef_NoVehicleDamage extends FlagDefinition {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onVehicleDamage(VehicleDamageEvent event) {
         Vehicle vehicle = event.getVehicle();
+        Entity attacker = event.getAttacker();
 
-        EntityDamageEvent last = vehicle.getLastDamageCause();
-        boolean isProtectedCause = false;
+        // Inspect ONLY the current event's attacker — never stale vehicle.getLastDamageCause().
+        boolean isProtectedCause = attacker == null
+                || attacker instanceof LightningStrike
+                || attacker instanceof Explosive
+                || attacker instanceof Creeper
+                || attacker instanceof EnderCrystal
+                || attacker instanceof Fireball;
 
-        if (event.getAttacker() instanceof LightningStrike) {
-            isProtectedCause = true;
-        } else if (last != null) {
-            EntityDamageEvent.DamageCause cause = last.getCause();
-            if (cause == EntityDamageEvent.DamageCause.ENTITY_EXPLOSION ||
-                    cause == EntityDamageEvent.DamageCause.BLOCK_EXPLOSION ||
-                    cause == EntityDamageEvent.DamageCause.LIGHTNING ||
-                    cause == EntityDamageEvent.DamageCause.FIRE ||
-                    cause == EntityDamageEvent.DamageCause.FIRE_TICK) {
-                isProtectedCause = true;
-            }
-        } else if (event.getAttacker() == null) {
-            // Handles redstone-primed TNT and environmental fire ticks
-            isProtectedCause = true;
-        }
+        if (!isProtectedCause) return;
+
+        Flag flag = this.getFlagInstanceAtLocation(vehicle.getLocation(), null);
+        if (flag == null) return;
+
+        vehicle.setFireTicks(0);
+        event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onVehicleEntityDamage(EntityDamageEvent event) {
+        if (!(event.getEntity() instanceof Vehicle)) return;
+        Vehicle vehicle = (Vehicle) event.getEntity();
+
+        EntityDamageEvent.DamageCause cause = event.getCause();
+        boolean isProtectedCause = cause == EntityDamageEvent.DamageCause.ENTITY_EXPLOSION
+                || cause == EntityDamageEvent.DamageCause.BLOCK_EXPLOSION
+                || cause == EntityDamageEvent.DamageCause.LIGHTNING
+                || cause == EntityDamageEvent.DamageCause.FIRE
+                || cause == EntityDamageEvent.DamageCause.FIRE_TICK;
 
         if (!isProtectedCause) return;
 

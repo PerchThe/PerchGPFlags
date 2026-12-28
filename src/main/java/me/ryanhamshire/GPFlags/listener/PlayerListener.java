@@ -120,12 +120,14 @@ public class PlayerListener implements Listener {
     @EventHandler
     private void onClaimDelete(ClaimDeletedEvent event) {
         Claim claim = event.getClaim();
-        GPFlags.getInstance().getFlagManager().removeAllFlags(claim);
+        // Fire exit border events BEFORE removing flags so flight, potion effects,
+        // and other exit handlers still observe the deleted claim's active flags.
         for (Player player : Util.getPlayersIn(claim)) {
             Location location = player.getLocation();
             PlayerPostClaimBorderEvent borderEvent = new PlayerPostClaimBorderEvent(player, claim, claim.parent, location, location);
             Bukkit.getPluginManager().callEvent(borderEvent);
         }
+        GPFlags.getInstance().getFlagManager().removeAllFlags(claim);
     }
 
     @EventHandler

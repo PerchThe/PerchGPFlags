@@ -58,13 +58,11 @@ public class FlagDef_NoMobSpawns extends FlagDefinition {
         } catch (IllegalArgumentException ignored) {
         }
 
-        if (cachedClaim == null || !cachedClaim.contains(event.getLocation(), false, false)) {
-            cachedClaim = GriefPrevention.instance.dataStore.getClaimAt(event.getLocation(), false, false, cachedClaim);
-        }
+        Claim hint = (cachedClaim != null && cachedClaim.inDataStore) ? cachedClaim : null;
+        Claim claim = GriefPrevention.instance.dataStore.getClaimAt(event.getLocation(), false, false, hint);
+        cachedClaim = claim;
 
-        if (cachedClaim == null) return;
-
-        Flag flag = this.getEffectiveFlag(cachedClaim, event.getLocation());
+        Flag flag = this.getEffectiveFlag(claim, event.getLocation());
 
         if (flag != null) {
             WorldSettings settings = this.settingsManager.get(event.getEntity().getWorld());

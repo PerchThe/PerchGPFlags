@@ -2,18 +2,22 @@ package me.ryanhamshire.GPFlags.flags;
 
 import me.ryanhamshire.GPFlags.*;
 import me.ryanhamshire.GriefPrevention.Claim;
-import me.ryanhamshire.GriefPrevention.GriefPrevention;
+import me.ryanhamshire.GriefPrevention.ClaimPermission;
+import me.ryanhamshire.GriefPrevention.events.ClaimPermissionCheckEvent;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.Container;
-import org.bukkit.block.Sign;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.Action;
-import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+
+import java.util.Locale;
 
 public class FlagDef_PublicContainers extends FlagDefinition {
 
@@ -21,78 +25,82 @@ public class FlagDef_PublicContainers extends FlagDefinition {
         super(manager, plugin);
     }
 
-    // --- COMMAND ALLOWANCE LOGIC ---
-    @EventHandler(priority = EventPriority.LOW)
-    public void onPlayerCommand(PlayerCommandPreprocessEvent event) {
-        if (!event.isCancelled()) return;
+    /**
+     * Grants ONLY ClaimPermission.Inventory checks triggered by a non-sneaking
+     * right-click on an actual container/workstation block inside a claim where
+     * PublicContainers is active.
+     *
+     * Because we hook ClaimPermissionCheckEvent instead of un-cancelling
+     * PlayerInteractEvent or PlayerCommandPreprocessEvent:
+     * - Build checks (flint & steel, lava, sulfur cube bucket, end crystals, sign editing/dyeing/waxing)
+     *   are NEVER bypassed.
+     * - Other plugins' LOWEST cancellations (such as /de display editor, PvP combat locks,
+     *   command blockers) are NEVER un-cancelled.
+     * - Normal subclaims (and crafting/enchanting/smithing tables & ender chests inside subclaims)
+     *   work 100% cleanly without ever being force-blocked.
+     * - Subclaims do NOT inherit a parent claim's PublicContainers unless explicitly set on the subclaim.
+     */
+    @EventHandler(priority = EventPriority.NORMAL)
+    public void onClaimPermissionCheck(ClaimPermissionCheckEvent event) {
+        // Only intervene when GP would otherwise deny Container/Inventory trust.
+        if (event.getDenialReason() == null) return;
+        if (event.getRequiredPermission() != ClaimPermission.Inventory) return;
 
-        Player player = event.getPlayer();
-        Location location = player.getLocation();
+        Event triggering = event.getTriggeringEvent();
+        if (!(triggering instanceof PlayerInteractEvent)) return;
 
-        Claim claim = GriefPrevention.instance.dataStore.getClaimAt(location, false, null);
-        if (claim == null) return;
+        PlayerInteractEvent interactEvent = (PlayerInteractEvent) triggering;
+        if (interactEvent.getAction() != Action.RIGHT_CLICK_BLOCK) return;
 
-        Flag flag = this.getFlagInstanceAtLocation(location, player);
-        if (flag == null) return;
-
-        if (claim.allowAccess(player) == null) {
-            return;
-        }
-
-        event.setCancelled(false);
-    }
-
-    // --- CONTAINER / SIGN LOGIC ---
-    @EventHandler(priority = EventPriority.LOW)
-    public void onPlayerInteract(PlayerInteractEvent event) {
-        if (event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
-
-        Block block = event.getClickedBlock();
+        Block block = interactEvent.getClickedBlock();
         if (block == null) return;
 
-        boolean isContainer = isContainerOrWorkbench(block);
-        boolean isSign = block.getState() instanceof Sign;
+        // Only actual container & workstation blocks — never signs, beehives, composters, berry bushes, etc.
+        if (!isPublicContainerBlock(block)) return;
 
-        if (!isContainer && !isSign) return;
+        Player player = interactEvent.getPlayer();
 
-        Player player = event.getPlayer();
-        Location location = block.getLocation();
+        // Sneaking with an item in hand uses the item (e.g., placing blocks, flint & steel, buckets, end crystals)
+        // rather than opening the container — never bypass on sneak-item-use!
+        if (player.isSneaking() && isHoldingItem(player, interactEvent.getHand())) {
+            return;
+        }
 
-        Claim claim = GriefPrevention.instance.dataStore.getClaimAt(location, false, null);
-
+        Claim claim = event.getClaim();
         if (claim == null) return;
 
-        // If it's a container in a subclaim, we FORCE BLOCK it if they aren't explicitly trusted.
-        if (isContainer && claim.parent != null) {
-            if (!hasExplicitRights(claim, player)) {
-                event.setCancelled(true);
-            }
+        Location location = block.getLocation();
+        if (!isPublicContainersActive(claim, location, player)) {
             return;
         }
 
-        // Top level claim logic
+        // Allow GP's container permission check for this container-opening interaction.
+        event.setDenialReason(null);
+    }
+
+    private boolean isPublicContainersActive(Claim claim, Location location, Player player) {
+        String key = this.getName().toLowerCase(Locale.ROOT);
+        if (claim.parent != null) {
+            // For subclaims, require PublicContainers to be explicitly enabled on the subclaim itself
+            // so private/rented subclaims inside a public parent claim stay protected.
+            Flag directFlag = GPFlags.getInstance().getFlagManager().getRawClaimFlag(claim, key);
+            return directFlag != null && directFlag.getSet();
+        }
         Flag flag = this.getFlagInstanceAtLocation(location, player);
-        if (flag == null) return;
+        return flag != null;
+    }
 
-        if (player.isSneaking() && event.getItem() != null && event.getItem().getType().isBlock()) {
-            return;
+    private boolean isHoldingItem(Player player, EquipmentSlot hand) {
+        ItemStack main = player.getInventory().getItemInMainHand();
+        if (main != null && main.getType() != Material.AIR) return true;
+        if (hand == EquipmentSlot.OFF_HAND) {
+            ItemStack off = player.getInventory().getItemInOffHand();
+            return off != null && off.getType() != Material.AIR;
         }
-
-        event.setCancelled(false);
-        event.setUseInteractedBlock(Event.Result.ALLOW);
+        return false;
     }
 
-    /**
-     * Verifies if a player is explicitly trusted in a claim or its parent.
-     */
-    private boolean hasExplicitRights(Claim claim, Player player) {
-        // GriefPrevention's allowContainers method returns null if the player IS allowed,
-        // and returns a String (the error message) if they are DENIED.
-        // This safely checks Owner, Admin bypass, and Trust all at once!
-        return claim.allowContainers(player) == null;
-    }
-
-    private boolean isContainerOrWorkbench(Block block) {
+    private boolean isPublicContainerBlock(Block block) {
         if (block.getState() instanceof Container) {
             return true;
         }
@@ -109,6 +117,7 @@ public class FlagDef_PublicContainers extends FlagDefinition {
             case GRINDSTONE:
             case STONECUTTER:
             case ENDER_CHEST:
+            case BEACON:
                 return true;
             default:
                 return false;

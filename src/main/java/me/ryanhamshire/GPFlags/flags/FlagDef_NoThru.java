@@ -27,10 +27,23 @@ public class FlagDef_NoThru extends FlagDefinition {
             "jumpto",
             "ejumpto",
             "thru",
-            "/thru",
             "ethru",
             "top",
-            "etop"
+            "etop",
+            "asc",
+            "easc",
+            "ascend",
+            "eascend",
+            "desc",
+            "edesc",
+            "descend",
+            "edescend",
+            "up",
+            "eup",
+            "ceil",
+            "eceil",
+            "ceiling",
+            "eceiling"
     );
 
     public FlagDef_NoThru(FlagManager manager, GPFlags plugin) {
@@ -64,20 +77,24 @@ public class FlagDef_NoThru extends FlagDefinition {
     private boolean isBlockedCommand(String message) {
         if (message == null || message.isEmpty()) return false;
 
-        String command = message.toLowerCase().trim();
+        String command = message.toLowerCase(java.util.Locale.ROOT).trim();
         int spaceIndex = command.indexOf(' ');
         if (spaceIndex != -1) {
             command = command.substring(0, spaceIndex);
         }
 
-        if (command.startsWith("/")) {
+        // Strip leading slashes (e.g. /thru, //jumpto, //asc)
+        while (command.startsWith("/")) {
             command = command.substring(1);
         }
 
-        // Strip any namespace prefix (e.g. essentials:ej, worldedit:/thru)
+        // Strip any namespace prefix (e.g. essentials:ej, worldedit:/thru, worldedit:/jumpto)
         int colonIndex = command.indexOf(':');
         if (colonIndex != -1 && colonIndex + 1 < command.length()) {
             command = command.substring(colonIndex + 1);
+            while (command.startsWith("/")) {
+                command = command.substring(1);
+            }
         }
 
         return BLOCKED_BASE_COMMANDS.contains(command);

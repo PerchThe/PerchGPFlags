@@ -6,14 +6,19 @@ import me.ryanhamshire.GPFlags.FlightManager;
 import me.ryanhamshire.GPFlags.GPFlags;
 import me.ryanhamshire.GPFlags.MessageSpecifier;
 import me.ryanhamshire.GPFlags.Messages;
+import me.ryanhamshire.GPFlags.TextMode;
+import me.ryanhamshire.GPFlags.util.MessagingUtil;
 import me.ryanhamshire.GPFlags.util.Util;
 import me.ryanhamshire.GriefPrevention.Claim;
 import me.ryanhamshire.GriefPrevention.GriefPrevention;
+import me.ryanhamshire.GriefPrevention.events.ClaimDeletedEvent;
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.LuckPermsProvider;
 import net.luckperms.api.node.Node;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -26,10 +31,13 @@ import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
 
-import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -42,39 +50,77 @@ public class FlagDef_AllowFlyForEveryone extends FlagDefinition {
             "claimflight.fly", "claimflight.bypass"
     };
 
+    private static volatile FlagDef_AllowFlyForEveryone activeInstance;
+
     private final LuckPerms lp;
     private final GPFlags plugin;
+    private final NamespacedKey grantedFlightKey;
+    private final BukkitTask periodicTask;
 
     private final ConcurrentHashMap<UUID, Boolean> inAreaState = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, Boolean> appliedPermState = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, Boolean> priorAllowFlight = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, Boolean> priorIsFlying = new ConcurrentHashMap<>();
+    // Tracks players whose allowFlight was granted *solely* by AllowFlyForEveryone.
+    // Players who already had /fly (or Creative/Spectator/gpflags.bypass.fly) are NEVER placed here.
+    private final Set<UUID> grantedFlight = ConcurrentHashMap.newKeySet();
+    // Tracks ONLY the transient LuckPerms permission keys added by this flag per player.
+    // Persistent LuckPerms nodes (u.data()) are NEVER modified or deleted.
+    private final ConcurrentHashMap<UUID, Set<String>> grantedTransientPerms = new ConcurrentHashMap<>();
 
     public FlagDef_AllowFlyForEveryone(FlagManager manager, GPFlags plugin) {
         super(manager, plugin);
         this.plugin = plugin;
-        this.lp = LuckPermsProvider.get();
+        this.grantedFlightKey = new NamespacedKey(plugin, "allow_fly_everyone_granted");
+        LuckPerms resolvedLp = null;
+        try {
+            if (Bukkit.getPluginManager().isPluginEnabled("LuckPerms")) {
+                resolvedLp = LuckPermsProvider.get();
+            }
+        } catch (Throwable ignored) {
+        }
+        this.lp = resolvedLp;
+        activeInstance = this;
 
         Bukkit.getPluginManager().registerEvents(new ClaimFlyListener(), plugin);
 
-        for (Player p : Bukkit.getOnlinePlayers()) updateAndApply(p, p.getLocation(), true, true);
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            evaluatePlayer(p, p.getLocation(), true);
+        }
 
-        new BukkitRunnable() {
+        this.periodicTask = new BukkitRunnable() {
             @Override
             public void run() {
-                for (Player p : Bukkit.getOnlinePlayers()) updateAndApply(p, p.getLocation(), false, false);
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    evaluatePlayer(p, p.getLocation(), false);
+                }
             }
         }.runTaskTimer(plugin, 200L, 200L);
     }
 
+    public void shutdown() {
+        if (this.periodicTask != null) {
+            this.periodicTask.cancel();
+        }
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            revokeTransientPerms(p);
+        }
+        inAreaState.clear();
+        grantedTransientPerms.clear();
+        // Keep PDC markers on players currently inside claims so if the flag is removed while offline/restarting,
+        // onJoin cleans up any leftover allowFlight cleanly.
+        grantedFlight.clear();
+    }
+
     @Override
     public void onFlagSet(Claim claim, String param) {
-        for (Player p : Util.getPlayersIn(claim)) updateAndApply(p, p.getLocation(), true, true);
+        for (Player p : Util.getPlayersIn(claim)) {
+            evaluatePlayer(p, p.getLocation(), true);
+        }
     }
 
     @Override
     public void onFlagUnset(Claim claim) {
-        for (Player p : Util.getPlayersIn(claim)) updateAndApply(p, p.getLocation(), true, true);
+        for (Player p : Util.getPlayersIn(claim)) {
+            evaluatePlayer(p, p.getLocation(), true);
+        }
     }
 
     @Override
@@ -92,8 +138,13 @@ public class FlagDef_AllowFlyForEveryone extends FlagDefinition {
         return new MessageSpecifier(Messages.AllowFlyForEveryoneDisabled);
     }
 
+    /**
+     * Used by FlightManager to decide whether AllowFlyForEveryone is the source of a player's flight.
+     * Returns false for players who already had flight independently (e.g., /fly or claimflight.*) so
+     * FlightManager will NOT strip their legitimate /fly when leaving the claim.
+     */
     public static boolean letPlayerFly(Player player, Location location, Claim claim) {
-        if (location == null) return false;
+        if (player == null || location == null) return false;
 
         Claim checkedClaim = claim;
         if (checkedClaim == null) checkedClaim = GriefPrevention.instance.dataStore.getClaimAt(location, true, null);
@@ -101,18 +152,48 @@ public class FlagDef_AllowFlyForEveryone extends FlagDefinition {
 
         Location flagLocation = clampLocationY(location);
         Flag flag = GPFlags.getInstance().getFlagManager().getEffectiveFlag(flagLocation, FLAG_NAME, checkedClaim);
+        if (flag == null) return false;
 
-        return flag != null;
+        FlagDef_AllowFlyForEveryone inst = activeInstance;
+        if (inst != null && player.getAllowFlight() && !inst.isGrantedByFlag(player)) {
+            // Player already had /fly before entering — do not claim ownership of their flight state.
+            return false;
+        }
+        return true;
+    }
+
+    private boolean isGrantedByFlag(Player player) {
+        if (player == null) return false;
+        return grantedFlight.contains(player.getUniqueId())
+                || player.getPersistentDataContainer().has(grantedFlightKey, PersistentDataType.BYTE);
+    }
+
+    private void markPdcGranted(Player player) {
+        player.getPersistentDataContainer().set(grantedFlightKey, PersistentDataType.BYTE, (byte) 1);
+    }
+
+    private boolean clearPdcGranted(Player player) {
+        if (player.getPersistentDataContainer().has(grantedFlightKey, PersistentDataType.BYTE)) {
+            player.getPersistentDataContainer().remove(grantedFlightKey);
+            return true;
+        }
+        return false;
     }
 
     private static boolean inFlyArea(Location loc) {
-        if (loc == null) return false;
+        if (loc == null || loc.getWorld() == null) return false;
 
         Claim claim = GriefPrevention.instance.dataStore.getClaimAt(loc, true, null);
         if (claim == null) return false;
 
         Location flagLocation = clampLocationY(loc);
         return GPFlags.getInstance().getFlagManager().getEffectiveFlag(flagLocation, FLAG_NAME, claim) != null;
+    }
+
+    private static boolean isProtectedGamemodeOrBypass(Player p) {
+        if (p.hasPermission("gpflags.bypass.fly")) return true;
+        GameMode mode = p.getGameMode();
+        return mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR;
     }
 
     private static Location clampLocationY(Location loc) {
@@ -129,96 +210,127 @@ public class FlagDef_AllowFlyForEveryone extends FlagDefinition {
         return new Location(world, loc.getX(), y, loc.getZ(), loc.getYaw(), loc.getPitch());
     }
 
-    private void updateAndApply(Player p, Location loc, boolean adjustFlight, boolean forceApply) {
-        if (p == null || loc == null) return;
+    private void evaluatePlayer(Player p, Location loc, boolean forceCheck) {
+        if (p == null || !p.isOnline() || loc == null || loc.getWorld() == null) return;
 
         UUID uuid = p.getUniqueId();
-        boolean shouldHave = inFlyArea(loc);
+        boolean inArea = inFlyArea(loc);
+        Boolean prev = inAreaState.put(uuid, inArea);
+        boolean areaChanged = prev == null || prev != inArea;
 
-        Boolean oldInArea = inAreaState.put(uuid, shouldHave);
-        boolean wasInArea = Boolean.TRUE.equals(oldInArea);
-        boolean areaChanged = oldInArea == null || oldInArea != shouldHave;
-
-        if (areaChanged && shouldHave) {
-            priorAllowFlight.put(uuid, p.getAllowFlight());
-            priorIsFlying.put(uuid, p.isFlying());
+        if (!forceCheck && !areaChanged) {
+            return;
         }
 
-        if (forceApply || areaChanged) {
-            applyPermStateIfNeeded(p, shouldHave, forceApply);
-        }
-
-        if (adjustFlight && (shouldHave ? (forceApply || areaChanged) : wasInArea)) {
-            Location flightLocation = loc.clone();
-
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (!p.isOnline()) return;
-
-                if (shouldHave) {
-                    FlightManager.managePlayerFlight(p, null, flightLocation);
-                } else {
-                    boolean hadAllowFlight = priorAllowFlight.getOrDefault(uuid, false);
-                    boolean wasFlying = priorIsFlying.getOrDefault(uuid, false);
-
-                    priorAllowFlight.remove(uuid);
-                    priorIsFlying.remove(uuid);
-
-                    if (hadAllowFlight) {
-                        p.setAllowFlight(true);
-                        if (wasFlying) {
-                            p.setFlying(true);
-                        }
-                    } else {
-                        FlightManager.managePlayerFlight(p, null, flightLocation);
-                    }
-                }
-            }, 1L);
+        if (inArea) {
+            handleEnterArea(p, loc);
+        } else {
+            handleLeaveArea(p, loc);
         }
     }
 
-    private void applyPermStateIfNeeded(Player p, boolean shouldHave, boolean forceApply) {
+    private void handleEnterArea(Player p, Location loc) {
         UUID uuid = p.getUniqueId();
-        Boolean applied = appliedPermState.get(uuid);
-        if (!forceApply && applied != null && applied == shouldHave) return;
 
-        appliedPermState.put(uuid, shouldHave);
+        // Respect NoFlight if it overrides flight at this location
+        Claim claim = GriefPrevention.instance.dataStore.getClaimAt(loc, true, null);
+        if (!FlagDef_NoFlight.letPlayerFly(p, loc, claim)) {
+            handleLeaveArea(p, loc);
+            return;
+        }
 
-        if (shouldHave) grantPerms(p);
-        else revokePerms(p);
+        // Grant only transient LuckPerms nodes for permissions the player doesn't already hold
+        grantTransientPermsIfNeeded(p);
+
+        if (isProtectedGamemodeOrBypass(p)) {
+            return;
+        }
+
+        // Only take ownership of flight if the player did NOT already have /fly enabled,
+        // or if we already owned their flight (e.g. relog inside claim).
+        boolean alreadyOwned = isGrantedByFlag(p);
+        if (!p.getAllowFlight() || alreadyOwned) {
+            grantedFlight.add(uuid);
+            markPdcGranted(p);
+
+            if (!p.getAllowFlight()) {
+                p.setAllowFlight(true);
+                MessagingUtil.sendMessage(p, TextMode.Success, Messages.EnterFlightEnabled);
+            }
+        }
     }
 
-    private void grantPerms(Player p) {
+    private void handleLeaveArea(Player p, Location loc) {
         UUID uuid = p.getUniqueId();
+
+        // Always remove ONLY the transient LuckPerms nodes we added (never touch persistent nodes!)
+        revokeTransientPerms(p);
+
+        boolean hadFlagFlight = grantedFlight.remove(uuid);
+        boolean hadPdcFlagFlight = clearPdcGranted(p);
+
+        // If AllowFlyForEveryone never granted this player's flight, NEVER touch their /fly!
+        if (!hadFlagFlight && !hadPdcFlagFlight) {
+            return;
+        }
+
+        if (isProtectedGamemodeOrBypass(p)) {
+            return;
+        }
+
+        // Check if another GPFlags flight flag (OwnerFly / OwnerMemberFly / another AllowFlyForEveryone)
+        // allows flight at the destination before turning flight off.
+        Claim destClaim = GriefPrevention.instance.dataStore.getClaimAt(loc, true, null);
+        if (FlagDef_OwnerMemberFly.letPlayerFly(p, loc, destClaim)
+                || FlagDef_OwnerFly.letPlayerFly(p, loc, destClaim)
+                || inFlyArea(loc)) {
+            return;
+        }
+
+        if (p.getAllowFlight()) {
+            MessagingUtil.sendMessage(p, TextMode.Err, Messages.CantFlyHere);
+            p.setFlying(false);
+            p.setAllowFlight(false);
+            FlightManager.considerForFallImmunity(p);
+        }
+    }
+
+    private void grantTransientPermsIfNeeded(Player p) {
+        if (lp == null) return;
+        UUID uuid = p.getUniqueId();
+
+        // Determine which perms the player does NOT already have natively
+        Set<String> missing = new HashSet<>();
+        for (String perm : PERMS) {
+            if (!p.hasPermission(perm)) {
+                missing.add(perm);
+            }
+        }
+        if (missing.isEmpty()) {
+            return;
+        }
+
+        Set<String> tracked = grantedTransientPerms.computeIfAbsent(uuid, k -> ConcurrentHashMap.newKeySet());
+        Set<String> toAdd = new HashSet<>();
+        for (String perm : missing) {
+            if (tracked.add(perm)) {
+                toAdd.add(perm);
+            }
+        }
+        if (toAdd.isEmpty()) {
+            return;
+        }
 
         lp.getUserManager().loadUser(uuid).thenAcceptAsync(u -> {
-            // Guard against async race: do not grant if player already left the fly area
-            if (!Boolean.TRUE.equals(inAreaState.get(uuid))) return;
+            // Guard against async race: player may have already left the area
+            if (!Boolean.TRUE.equals(inAreaState.get(uuid))) {
+                Set<String> cur = grantedTransientPerms.get(uuid);
+                if (cur != null) cur.removeAll(toAdd);
+                return;
+            }
 
-            Arrays.stream(PERMS).forEach(perm -> u.transientData().add(Node.builder(perm).value(true).build()));
-
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                if (p.isOnline()) p.recalculatePermissions();
-            });
-        });
-    }
-
-    private void revokePerms(Player p) {
-        UUID uuid = p.getUniqueId();
-
-        lp.getUserManager().loadUser(uuid).thenAcceptAsync(u -> {
-            java.util.function.Predicate<Node> isFlyPerm = n -> {
-                String k = n.getKey().toLowerCase(Locale.ROOT);
-                for (String perm : PERMS) if (k.equals(perm)) return true;
-                return false;
-            };
-
-            u.transientData().clear(isFlyPerm);
-
-            // Also clean up any legacy persistent nodes left behind by earlier versions
-            boolean hadPersistent = u.getNodes().stream().anyMatch(isFlyPerm);
-            if (hadPersistent) {
-                u.data().clear(isFlyPerm);
-                lp.getUserManager().saveUser(u);
+            for (String perm : toAdd) {
+                u.transientData().add(Node.builder(perm).value(true).build());
             }
 
             Bukkit.getScheduler().runTask(plugin, () -> {
@@ -227,14 +339,46 @@ public class FlagDef_AllowFlyForEveryone extends FlagDefinition {
         });
     }
 
-    private void cleanup(Player p) {
-        if (p == null) return;
+    private void revokeTransientPerms(Player p) {
+        if (lp == null || p == null) return;
+        UUID uuid = p.getUniqueId();
 
+        Set<String> toRemove = grantedTransientPerms.remove(uuid);
+        if (toRemove == null || toRemove.isEmpty()) {
+            return;
+        }
+
+        Set<String> lowerTargets = new HashSet<>();
+        for (String perm : toRemove) {
+            lowerTargets.add(perm.toLowerCase(Locale.ROOT));
+        }
+
+        lp.getUserManager().loadUser(uuid).thenAcceptAsync(u -> {
+            // ONLY clear transientData() for the exact permissions we transiently added.
+            // NEVER modify or delete persistent u.data() nodes!
+            u.transientData().clear(n -> lowerTargets.contains(n.getKey().toLowerCase(Locale.ROOT)));
+
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (p.isOnline()) p.recalculatePermissions();
+            });
+        });
+    }
+
+    private void handleDisconnect(Player p) {
+        if (p == null) return;
         UUID uuid = p.getUniqueId();
         inAreaState.remove(uuid);
-        appliedPermState.remove(uuid);
-        priorAllowFlight.remove(uuid);
-        priorIsFlying.remove(uuid);
+        revokeTransientPerms(p);
+
+        boolean hadFlagFlight = grantedFlight.remove(uuid);
+        boolean hadPdc = clearPdcGranted(p);
+        if ((hadFlagFlight || hadPdc) && !isProtectedGamemodeOrBypass(p)) {
+            // Disable transient flag flight cleanly on disconnect so it can never leak on relog
+            if (p.getAllowFlight()) {
+                p.setFlying(false);
+                p.setAllowFlight(false);
+            }
+        }
     }
 
     private final class ClaimFlyListener implements Listener {
@@ -255,42 +399,57 @@ public class FlagDef_AllowFlyForEveryone extends FlagDefinition {
 
             if (prior != null && prior == now) return;
 
-            updateAndApply(p, e.getTo(), true, false);
+            evaluatePlayer(p, e.getTo(), false);
         }
 
         @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
         public void onTeleport(PlayerTeleportEvent e) {
             if (e.getTo() == null) return;
-
-            Player p = e.getPlayer();
-            updateAndApply(p, e.getTo(), true, false);
+            evaluatePlayer(e.getPlayer(), e.getTo(), false);
         }
 
         @EventHandler(priority = EventPriority.MONITOR)
         public void onJoin(PlayerJoinEvent e) {
-            updateAndApply(e.getPlayer(), e.getPlayer().getLocation(), true, true);
+            Player p = e.getPlayer();
+            // Run on next tick so Essentials / other join handlers finish restoring legitimate /fly first,
+            // preventing AllowFlyForEveryone from mistaking a legitimate /fly player for a non-flyer.
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (p.isOnline()) {
+                    evaluatePlayer(p, p.getLocation(), true);
+                }
+            });
         }
 
         @EventHandler(priority = EventPriority.MONITOR)
         public void onQuit(PlayerQuitEvent e) {
-            revokePerms(e.getPlayer());
-            cleanup(e.getPlayer());
+            handleDisconnect(e.getPlayer());
         }
 
         @EventHandler(priority = EventPriority.MONITOR)
         public void onKick(PlayerKickEvent e) {
-            revokePerms(e.getPlayer());
-            cleanup(e.getPlayer());
+            handleDisconnect(e.getPlayer());
         }
 
         @EventHandler(priority = EventPriority.MONITOR)
         public void onWorldChange(PlayerChangedWorldEvent e) {
-            updateAndApply(e.getPlayer(), e.getPlayer().getLocation(), true, true);
+            evaluatePlayer(e.getPlayer(), e.getPlayer().getLocation(), true);
         }
 
         @EventHandler(priority = EventPriority.MONITOR)
         public void onRespawn(PlayerRespawnEvent e) {
-            Bukkit.getScheduler().runTask(plugin, () -> updateAndApply(e.getPlayer(), e.getRespawnLocation(), true, true));
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (e.getPlayer().isOnline()) {
+                    evaluatePlayer(e.getPlayer(), e.getRespawnLocation(), true);
+                }
+            });
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR)
+        public void onClaimDelete(ClaimDeletedEvent e) {
+            // Runs at MONITOR after PlayerListener removes flags from the deleted claim
+            for (Player p : Util.getPlayersIn(e.getClaim())) {
+                evaluatePlayer(p, p.getLocation(), true);
+            }
         }
     }
 }

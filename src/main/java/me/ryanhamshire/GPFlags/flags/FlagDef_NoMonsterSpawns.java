@@ -68,12 +68,11 @@ public class FlagDef_NoMonsterSpawns extends FlagDefinition {
         if (!isBat && !(isMonster || isAnimal || isWanderingTrader)) return;
         if (reason == SpawnReason.SLIME_SPLIT) return;
 
-        if (cachedClaim != null && cachedClaim.contains(event.getLocation(), false, false)) {
-        } else {
-            cachedClaim = GriefPrevention.instance.dataStore.getClaimAt(event.getLocation(), false, false, cachedClaim);
-        }
+        Claim hint = (cachedClaim != null && cachedClaim.inDataStore) ? cachedClaim : null;
+        Claim claim = GriefPrevention.instance.dataStore.getClaimAt(event.getLocation(), false, false, hint);
+        cachedClaim = claim;
 
-        Flag flag = this.getEffectiveFlag(cachedClaim, event.getLocation());
+        Flag flag = this.getEffectiveFlag(claim, event.getLocation());
 
         if (flag != null) {
             WorldSettings settings = this.settingsManager.get(event.getEntity().getWorld());

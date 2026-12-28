@@ -45,7 +45,7 @@ public class MessagingUtil {
         } catch (Throwable ignored) {}
         message = message.replace(COLOR_CHAR, '&');
         Component component = MiniMessage.miniMessage().deserialize(message);
-        GPFlags.getInstance().getAdventure().player(player).sendMessage(component);
+        player.sendMessage(component);
     }
 
     private static void logToConsole(String message) {
@@ -59,7 +59,7 @@ public class MessagingUtil {
         } catch (Throwable ignored) {}
         message = message.replace(COLOR_CHAR, '&');
         Component component = MiniMessage.miniMessage().deserialize(message);
-        GPFlags.getInstance().getAdventure().player(player).sendActionBar(component);
+        player.sendActionBar(component);
     }
 
     public static void logFlagCommands(String log) {
@@ -77,7 +77,7 @@ public class MessagingUtil {
         Pattern hexPattern2 = Pattern.compile("<#([A-Fa-f0-9]){6}>");
         Matcher matcher = hexPattern2.matcher(string);
         while (matcher.find()) {
-            String hexColor = "&#" + matcher.group().substring(1, matcher.group().length() - 1);
+            String hexColor = "&" + matcher.group().substring(1, matcher.group().length() - 1);
             final String before = string.substring(0, matcher.start());
             final String after = string.substring(matcher.end());
             string = before + hexColor + after;
@@ -124,11 +124,12 @@ public class MessagingUtil {
             Object paperComp = formatUtil.getMethod("format", String.class).invoke(null, processed);
 
             Class<?> spriteUtil = Class.forName("ever.green.util.SpriteUtil");
-            Class<?> paperCompClass = Class.forName("net.kyori.adventure.text.Component");
-            paperComp = spriteUtil.getMethod("applySprites", paperCompClass, int.class).invoke(null, paperComp, 6);
+            paperComp = spriteUtil.getMethod("applySprites", Component.class, int.class).invoke(null, paperComp, 6);
 
-            player.getClass().getMethod("sendMessage", paperCompClass).invoke(player, paperComp);
-            return;
+            if (paperComp instanceof Component) {
+                player.sendMessage((Component) paperComp);
+                return;
+            }
         } catch (Throwable ignored) {
             // Fall back to GPFlags's bundled Adventure + hex serializer
         }
