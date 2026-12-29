@@ -210,6 +210,8 @@ public class GPFlagsConfig {
             this.flagManager.registerFlagDefinition(new FlagDef_ReadLecterns(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_AllowWitherDamage(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_AllowVillagerTrading(this.flagManager, plugin));
+            this.flagManager.registerFlagDefinition(new FlagDef_AllowNoteBlocks(this.flagManager, plugin));
+            this.flagManager.registerFlagDefinition(new FlagDef_AllowJukeboxes(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_RestoreGrazedGrass(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_SnowballInstaKills(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_PublicContainerStackLimit(this.flagManager, plugin));

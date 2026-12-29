@@ -311,6 +311,12 @@ public enum Messages {
     EnabledAllowVillagerTrading,
     DisabledAllowVillagerTrading,
 
+    EnabledAllowNoteBlocks,
+    DisabledAllowNoteBlocks,
+
+    EnabledAllowJukeboxes,
+    DisabledAllowJukeboxes,
+
     EnabledNoSittingAnimals,
     DisabledNoSittingAnimals,
     NoSittingAnimals,
