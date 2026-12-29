@@ -30,8 +30,46 @@ public class FlagManager {
     private final ConcurrentHashMap<String, FlagDefinition> definitions;
     private final ConcurrentHashMap<String, ConcurrentHashMap<String, Flag>> flags;
     private final List<String> worlds = new ArrayList<>();
+    private final java.util.concurrent.atomic.AtomicLong mutationVersion = new java.util.concurrent.atomic.AtomicLong(0);
 
     public static final String DEFAULT_FLAG_ID = "-2";
+
+    public long getMutationVersion() {
+        return this.mutationVersion.get();
+    }
+
+    public Set<Long> getClaimIdsWithActiveFlag(String flagName) {
+        String lower = flagName.toLowerCase();
+        Set<Long> ids = new HashSet<>();
+        for (Map.Entry<String, ConcurrentHashMap<String, Flag>> entry : this.flags.entrySet()) {
+            Flag flag = entry.getValue().get(lower);
+            if (flag != null && flag.getSet()) {
+                try {
+                    ids.add(Long.parseLong(entry.getKey()));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return ids;
+    }
+
+    public Set<String> getWorldNamesWithActiveFlag(String flagName) {
+        String lower = flagName.toLowerCase();
+        Set<String> result = new HashSet<>();
+        for (Map.Entry<String, ConcurrentHashMap<String, Flag>> entry : this.flags.entrySet()) {
+            String key = entry.getKey();
+            if ("everywhere".equals(key) || DEFAULT_FLAG_ID.equals(key)) continue;
+            Flag flag = entry.getValue().get(lower);
+            if (flag != null && flag.getSet()) {
+                try {
+                    Long.parseLong(key);
+                } catch (NumberFormatException e) {
+                    result.add(key);
+                }
+            }
+        }
+        return result;
+    }
 
     public FlagManager() {
         this.definitions = new ConcurrentHashMap<>();
@@ -101,6 +139,7 @@ public class FlagManager {
             def.incrementInstances();
         }
         claimFlags.put(key, flag);
+        this.mutationVersion.incrementAndGet();
 
         // Default flags -> apply to all claims & subclaims
         if (DEFAULT_FLAG_ID.equals(claimId)) {
@@ -255,6 +294,7 @@ public class FlagManager {
             }
         }
         if (changed) {
+            this.mutationVersion.incrementAndGet();
             try {
                 save();
             } catch (Throwable ignored) {}
@@ -279,6 +319,7 @@ public class FlagManager {
                 }
             } catch (Throwable ignored) {}
             claimFlags.remove(def.getName().toLowerCase());
+            this.mutationVersion.incrementAndGet();
             return new SetFlagResult(true, def.getUnSetMessage());
         }
     }
@@ -367,6 +408,7 @@ public class FlagManager {
 
     public void clear() {
         this.flags.clear();
+        this.mutationVersion.incrementAndGet();
     }
 
     void removeExceptClaimIDs(HashSet<String> validClaimIDs) {
