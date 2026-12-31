@@ -173,11 +173,8 @@ public class FlightManager implements Listener {
         if (!FlagDef_NoFlight.letPlayerFly(player, location, claim)) {
             return false;
         }
-        if (manageFlight) {
-            if (FlagDef_AllowFlyForEveryone.letPlayerFly(player, location, claim)) {
-                return true;
-            }
-        }
+        // AllowFlyForEveryone is managed exclusively by FlagDef_AllowFlyForEveryone
+        // (avoids racing on allowFlight ownership when entering/leaving AllowFlyForEveryone areas).
         // we have no flight context set, so we need to compare the response for this method from both claims to determine if they should fly
         return null;
     }

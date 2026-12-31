@@ -268,9 +268,10 @@ public class FlagDef_AllowFlyForEveryone extends FlagDefinition {
 
         boolean hadFlagFlight = grantedFlight.remove(uuid);
         boolean hadPdcFlagFlight = clearPdcGranted(p);
+        boolean lacksNativeFly = !p.hasPermission("essentials.fly");
 
-        // If AllowFlyForEveryone never granted this player's flight, NEVER touch their /fly!
-        if (!hadFlagFlight && !hadPdcFlagFlight) {
+        // If AllowFlyForEveryone never granted this player's flight AND they have native /fly, NEVER touch their /fly!
+        if (!hadFlagFlight && !hadPdcFlagFlight && !lacksNativeFly) {
             return;
         }
 
@@ -293,6 +294,22 @@ public class FlagDef_AllowFlyForEveryone extends FlagDefinition {
             p.setAllowFlight(false);
             FlightManager.considerForFallImmunity(p);
         }
+
+        // Re-verify 1 tick later to defeat Essentials world-change-preserve-flying or teleport-tick races
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!p.isOnline() || isProtectedGamemodeOrBypass(p)) return;
+            Location cur = p.getLocation();
+            if (inFlyArea(cur)) return;
+            Claim curClaim = GriefPrevention.instance.dataStore.getClaimAt(cur, true, null);
+            if (FlagDef_OwnerMemberFly.letPlayerFly(p, cur, curClaim)
+                    || FlagDef_OwnerFly.letPlayerFly(p, cur, curClaim)) {
+                return;
+            }
+            if (!p.hasPermission("essentials.fly") && p.getAllowFlight()) {
+                p.setFlying(false);
+                p.setAllowFlight(false);
+            }
+        });
     }
 
     private void grantTransientPermsIfNeeded(Player p) {
@@ -351,6 +368,14 @@ public class FlagDef_AllowFlyForEveryone extends FlagDefinition {
         Set<String> lowerTargets = new HashSet<>();
         for (String perm : toRemove) {
             lowerTargets.add(perm.toLowerCase(Locale.ROOT));
+        }
+
+        // Remove transient permissions synchronously when user is already loaded (eliminates async teleport race!)
+        var loadedUser = lp.getUserManager().getUser(uuid);
+        if (loadedUser != null) {
+            loadedUser.transientData().clear(n -> lowerTargets.contains(n.getKey().toLowerCase(Locale.ROOT)));
+            if (p.isOnline()) p.recalculatePermissions();
+            return;
         }
 
         lp.getUserManager().loadUser(uuid).thenAcceptAsync(u -> {
