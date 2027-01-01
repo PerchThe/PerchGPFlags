@@ -90,6 +90,10 @@ public class GPFlags extends JavaPlugin {
         if (flyDef instanceof me.ryanhamshire.GPFlags.flags.FlagDef_AllowFlyForEveryone) {
             ((me.ryanhamshire.GPFlags.flags.FlagDef_AllowFlyForEveryone) flyDef).shutdown();
         }
+        FlagDefinition noParticlesGlowDef = flagManager.getFlagDefinitionByName("noparticlesandglow");
+        if (noParticlesGlowDef instanceof me.ryanhamshire.GPFlags.flags.FlagDef_NoParticlesAndGlow) {
+            ((me.ryanhamshire.GPFlags.flags.FlagDef_NoParticlesAndGlow) noParticlesGlowDef).shutdown();
+        }
         flagsDataStore = null;
         instance = null;
         playerListener = null;

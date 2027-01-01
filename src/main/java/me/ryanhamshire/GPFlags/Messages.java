@@ -348,5 +348,8 @@ public enum Messages {
     DisableFakeDeath,
     FakeDeathCoordinatesRequired,
 
+    EnableNoParticlesAndGlow,
+    DisableNoParticlesAndGlow,
+
     Prefix
 }

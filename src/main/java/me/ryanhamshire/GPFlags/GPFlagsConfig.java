@@ -225,6 +225,7 @@ public class GPFlagsConfig {
             this.flagManager.registerFlagDefinition(new FlagDef_NoBlockUpdate(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_PublicContainers(this.flagManager, plugin));
             this.flagManager.registerFlagDefinition(new FlagDef_FakeDeath(this.flagManager, plugin));
+            this.flagManager.registerFlagDefinition(new FlagDef_NoParticlesAndGlow(this.flagManager, plugin));
 
             try {
                 Class.forName("org.bukkit.event.raid.RaidTriggerEvent");

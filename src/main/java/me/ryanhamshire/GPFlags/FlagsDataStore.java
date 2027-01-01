@@ -457,6 +457,8 @@ public class FlagsDataStore {
         this.addDefault(defaults, Messages.EnableFakeDeath, "Players will now be teleported to coordinates instead of dying in this claim.", null);
         this.addDefault(defaults, Messages.DisableFakeDeath, "Players will no longer be teleported to coordinates instead of dying in this claim.", null);
         this.addDefault(defaults, Messages.FakeDeathCoordinatesRequired, "You need to specify the coordinates for this flag.", null);
+        this.addDefault(defaults, Messages.EnableNoParticlesAndGlow, "Player particles and glow will now be automatically turned off in this area.", null);
+        this.addDefault(defaults, Messages.DisableNoParticlesAndGlow, "Player particles and glow are no longer turned off in this area.", null);
 
         //load the config file
         File file = new File(messagesFilePath);
