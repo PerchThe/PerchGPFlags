@@ -340,11 +340,26 @@ public class Util {
 
     private static final SpawnReason TRIAL_SPAWNER_REASON = resolveTrialSpawner();
 
+    private static final Set<String> CONVERSION_REASON_NAMES = Set.of(
+            "FROZEN",
+            "DROWNED",
+            "INFECTION",
+            "CURED",
+            "PIGLIN_ZOMBIFIED",
+            "METAMORPHOSIS",
+            "SHEARED",
+            "CONVERSION"
+    );
+
     public static boolean isSpawnerReason(SpawnReason reason) {
         if (reason == SpawnReason.SPAWNER) return true;
         if (reason == SpawnReason.SPAWNER_EGG) return true;
         if (TRIAL_SPAWNER_REASON != null && reason == TRIAL_SPAWNER_REASON) return true;
         return false;
+    }
+
+    public static boolean isConversionReason(SpawnReason reason) {
+        return reason != null && CONVERSION_REASON_NAMES.contains(reason.name());
     }
 
     private static SpawnReason resolveTrialSpawner() {

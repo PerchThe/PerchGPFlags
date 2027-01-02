@@ -50,6 +50,7 @@ public class FlagDef_NoMobSpawns extends FlagDefinition {
         if (reason == SpawnReason.EGG) return;
         if (reason == SpawnReason.SLIME_SPLIT) return;
         if (reason == SpawnReason.POTION_EFFECT) return;
+        if (Util.isConversionReason(reason)) return;
 
         // Allow EssentialsX /beezooka (spawned via plugin with SpawnReason.CUSTOM)
         if (type == EntityType.BEE && reason == SpawnReason.CUSTOM) return;
