@@ -459,6 +459,10 @@ public class FlagsDataStore {
         this.addDefault(defaults, Messages.FakeDeathCoordinatesRequired, "You need to specify the coordinates for this flag.", null);
         this.addDefault(defaults, Messages.EnableNoParticlesAndGlow, "Player particles and glow will now be automatically turned off in this area.", null);
         this.addDefault(defaults, Messages.DisableNoParticlesAndGlow, "Player particles and glow are no longer turned off in this area.", null);
+        this.addDefault(defaults, Messages.EnableNoEnterActionBar, "Claim enter action bar messages are now hidden for this claim.", null);
+        this.addDefault(defaults, Messages.DisableNoEnterActionBar, "Claim enter action bar messages are now shown for this claim.", null);
+        this.addDefault(defaults, Messages.EnableNoLeaveActionBar, "Claim leave action bar messages are now hidden for this claim.", null);
+        this.addDefault(defaults, Messages.DisableNoLeaveActionBar, "Claim leave action bar messages are now shown for this claim.", null);
 
         //load the config file
         File file = new File(messagesFilePath);

@@ -351,5 +351,11 @@ public enum Messages {
     EnableNoParticlesAndGlow,
     DisableNoParticlesAndGlow,
 
+    EnableNoEnterActionBar,
+    DisableNoEnterActionBar,
+
+    EnableNoLeaveActionBar,
+    DisableNoLeaveActionBar,
+
     Prefix
 }

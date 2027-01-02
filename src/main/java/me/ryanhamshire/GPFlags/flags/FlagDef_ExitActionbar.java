@@ -33,6 +33,7 @@ public class FlagDef_ExitActionbar extends PlayerMovementFlagDefinition {
             @Nullable Flag flagTo
     ) {
         if (player.hasPermission(PERM_DISABLE_EXIT_ACTIONBAR)) return;
+        if (plugin.getFlagManager().getEffectiveFlag(lastLocation, "NoLeaveActionBar", claimFrom) != null) return;
 
         if (flagFrom == null) return;
         if (flagTo != null && Objects.equals(flagTo.parameters, flagFrom.parameters)) return;
@@ -56,6 +57,7 @@ public class FlagDef_ExitActionbar extends PlayerMovementFlagDefinition {
     public void sendActionbar(Flag flag, Player player, @Nullable Claim claim) {
         // Extra safeguard to prevent sending from any direct calls
         if (player.hasPermission(PERM_DISABLE_EXIT_ACTIONBAR)) return;
+        if (claim != null && plugin.getFlagManager().getEffectiveFlag("NoLeaveActionBar", claim, player.getWorld()) != null) return;
 
         String message = flag.parameters == null ? "" : flag.parameters;
         if (claim != null) {
